@@ -1,0 +1,23 @@
+# Generated files and third-party binaries
+/build/
+*.exe
+*.dll
+*.pdb
+*.bin
+*.zip
+*.log
+
+# Local state and backups
+/backup*/
+/.codex/
+/.agents/
+.env*
+settings.json
+config*.json
+bypass-domains.txt
+/PROJECT_STATE.md
+/HANDOFF.md
+/TEST_REPORT.md
+/TASKS.md
+/Update-EveryProxy-IP.cmd
+/update-proxy-ip.ps1
