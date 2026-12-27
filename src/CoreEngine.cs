@@ -489,7 +489,6 @@ namespace SingBoxEveryProxy
 
         public static string NormalizeMode(string mode)
         {
-            if (string.Equals(mode, WireGuardProfile.Mode, StringComparison.OrdinalIgnoreCase)) return WireGuardProfile.Mode;
             if (string.Equals(mode, "local_proxy", StringComparison.OrdinalIgnoreCase)) return "local_proxy";
             if (string.Equals(mode, "tun_proxy", StringComparison.OrdinalIgnoreCase)) return "tun_proxy";
             return "tun";
@@ -498,7 +497,7 @@ namespace SingBoxEveryProxy
         public static bool ModeUsesTun(string mode)
         {
             string m = NormalizeMode(mode);
-            return m == "tun" || m == "tun_proxy" || m == WireGuardProfile.Mode;
+            return m == "tun" || m == "tun_proxy";
         }
 
         public static bool ModeUsesLocalProxy(string mode)
@@ -1252,8 +1251,6 @@ namespace SingBoxEveryProxy
         public static async Task<ConnectionStatus> GetStatusAsync()
         {
             var settings = ConfigManager.LoadSettings();
-            if (settings.ProxyMode == WireGuardProfile.Mode || WireGuardConnection.IsRunning(settings))
-                return await WireGuardConnection.StatusAsync(settings).ConfigureAwait(false);
             var tun = SystemController.GetActiveTunInterface();
             bool coreRunning = SystemController.IsSingBoxProcessRunning();
             bool localProxyUp = coreRunning && (await Socks5Helper.MeasureSocks5Async("127.0.0.1", settings.LocalProxyPort, 600).ConfigureAwait(false) > 0);
@@ -1346,10 +1343,6 @@ namespace SingBoxEveryProxy
         public static async Task<ConnectionStatus> ConnectOrUpdateAsync(Action<string> log, Func<string, bool> confirmOnLeak, bool firstLaunch = false)
         {
             var settings = ConfigManager.LoadSettings();
-            if (settings.ProxyMode == WireGuardProfile.Mode)
-                return await WireGuardConnection.ConnectAsync(settings, log).ConfigureAwait(false);
-            if (WireGuardConnection.IsRunning(settings))
-                throw new InvalidOperationException("Сначала отключите WireGuard.");
             string mode = ConfigManager.NormalizeMode(settings.ProxyMode);
             bool useTun = ConfigManager.ModeUsesTun(mode);
             bool useLocalProxy = ConfigManager.ModeUsesLocalProxy(mode);
@@ -1466,11 +1459,6 @@ namespace SingBoxEveryProxy
         public static void DisconnectAll(Action<string> log)
         {
             var settings = ConfigManager.LoadSettings();
-            if (settings.ProxyMode == WireGuardProfile.Mode || WireGuardConnection.IsRunning(settings))
-            {
-                WireGuardConnection.Stop(settings);
-                return;
-            }
             if (settings.ConnectOnFirstLaunch)
             {
                 settings.ConnectOnFirstLaunch = false;
@@ -1483,12 +1471,6 @@ namespace SingBoxEveryProxy
         public static async Task<GoogleCheckReport> CheckGoogleAsync(Action<string> log)
         {
             var settings = ConfigManager.LoadSettings();
-            if (settings.ProxyMode == WireGuardProfile.Mode || WireGuardConnection.IsRunning(settings))
-            {
-                var state = await WireGuardConnection.StatusAsync(settings).ConfigureAwait(false);
-                if (!state.IsTunUp) throw new InvalidOperationException("Сначала подключите WireGuard.");
-                return await GoogleChecker.CheckDirectAsync("Маршруты Windows при активном WireGuard").ConfigureAwait(false);
-            }
             var tun = SystemController.GetActiveTunInterface();
             bool coreRunning = SystemController.IsSingBoxProcessRunning();
             bool localProxyUp = coreRunning && (await Socks5Helper.MeasureSocks5Async("127.0.0.1", settings.LocalProxyPort, 600).ConfigureAwait(false) > 0);
@@ -1548,7 +1530,7 @@ namespace SingBoxEveryProxy
             };
 
             var settings = ConfigManager.LoadSettings();
-            if (!settings.WatchdogEnabled || settings.ProxyMode == WireGuardProfile.Mode || WireGuardConnection.IsRunning(settings)) return;
+            if (!settings.WatchdogEnabled) return;
 
             string mode = ConfigManager.NormalizeMode(settings.ProxyMode);
             bool needTun = ConfigManager.ModeUsesTun(mode);

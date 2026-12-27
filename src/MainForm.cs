@@ -76,13 +76,8 @@ namespace SingBoxEveryProxy
             Shown += async (s, e) =>
             {
                 if (startMinimized) Hide();
-                var settings = ConfigManager.LoadSettings();
-                if (settings.ProxyMode == WireGuardProfile.Mode && !File.Exists(WireGuardStore.FilePath))
-                {
-                    _tabs.SelectedTab = _wireGuardTab;
-                    await RefreshStatusUiAsync();
-                }
-                else if (!startMinimized && settings.ConnectOnFirstLaunch) await RunConnectAsync(true);
+                if (!startMinimized && ConfigManager.LoadSettings().ConnectOnFirstLaunch)
+                    await RunConnectAsync(true);
                 else await RefreshStatusUiAsync();
             };
         }
@@ -115,14 +110,13 @@ namespace SingBoxEveryProxy
             _tabs.TabPages.Add(tabMain);
             _tabs.TabPages.Add(tabSettings);
             BuildNetworkTab();
-            BuildWireGuardTab();
             Controls.Add(_tabs);
 
             // Трей
             var menu = new ContextMenuStrip();
             _trayStatusItem = new ToolStripMenuItem("Статус: проверка...") { Enabled = false };
             var itemOpen = new ToolStripMenuItem("Открыть окно", null, (s, e) => RestoreFromTray());
-            var itemConnect = new ToolStripMenuItem("Подключить / Обновить", null, async (s, e) => { RestoreFromTray(); await RunConnectAsync(); });
+            var itemConnect = new ToolStripMenuItem("Подключить / Обновить IP", null, async (s, e) => { RestoreFromTray(); await RunConnectAsync(); });
             var itemCheckGoogle = new ToolStripMenuItem("Проверить Google", null, async (s, e) => { RestoreFromTray(); await RunCheckGoogleAsync(); });
             var itemStop = new ToolStripMenuItem("Отключить прокси / VPN", null, async (s, e) => await RunDisconnectAsync());
             var itemExit = new ToolStripMenuItem("Выход (оставить в фоне)", null, (s, e) => { _allowClose = true; Close(); });
@@ -179,10 +173,10 @@ namespace SingBoxEveryProxy
             card.Controls.Add(_lblMainStatus);
 
             int y = 46;
-            _lblProxyValue = AddStatusRow(card, "Подключение:", y); y += 29;
+            _lblProxyValue = AddStatusRow(card, "Телефон (Every Proxy):", y); y += 29;
             _lblLocalProxyValue = AddStatusRow(card, "Локальный прокси:", y); y += 29;
             _lblExternalIpValue = AddStatusRow(card, "Внешний IP / страна:", y); y += 29;
-            _lblLeakValue = AddStatusRow(card, "Маршрут:", y); y += 29;
+            _lblLeakValue = AddStatusRow(card, "Защита от утечки:", y); y += 29;
             _lblDnsValue = AddStatusRow(card, "Активный DNS:", y); y += 29;
             _lblEngineValue = AddStatusRow(card, "Движок / режим:", y);
 
@@ -222,7 +216,7 @@ namespace SingBoxEveryProxy
             tab.Controls.Add(_btnCopyLocalProxy);
 
             // Главные кнопки управления
-            _btnConnect = CreateButton("Подключить / Обновить", new Point(10, 285), new Size(240, 40), AccentBlue, Color.White, true);
+            _btnConnect = CreateButton("Подключить / Обновить IP", new Point(10, 285), new Size(240, 40), AccentBlue, Color.White, true);
             _btnConnect.Click += async (s, e) => await RunConnectAsync();
 
             _btnDisconnect = CreateButton("Отключить прокси / VPN", new Point(260, 285), new Size(195, 40), Color.White, RedColor, false);
@@ -421,10 +415,9 @@ namespace SingBoxEveryProxy
         {
             cmb.DisplayMember = "Text";
             cmb.ValueMember = "Value";
-            cmb.Items.Add(new ComboItem("WireGuard на ПК", WireGuardProfile.Mode));
-            cmb.Items.Add(new ComboItem("Через телефон (TUN)", "tun"));
-            cmb.Items.Add(new ComboItem("Телефон + локальный прокси", "tun_proxy"));
-            cmb.Items.Add(new ComboItem("Локальный прокси через телефон", "local_proxy"));
+            cmb.Items.Add(new ComboItem("Весь ПК (TUN sb-tun)", "tun"));
+            cmb.Items.Add(new ComboItem("Весь ПК (TUN) + локальный прокси", "tun_proxy"));
+            cmb.Items.Add(new ComboItem("Только локальный прокси", "local_proxy"));
         }
 
         private static void SelectComboByValue(ComboBox cmb, string value)
@@ -525,8 +518,6 @@ namespace SingBoxEveryProxy
             _btnSaveSettings.Enabled = !busy;
             _saveLan.Enabled = _testLan.Enabled = _phoneIps.Enabled = !busy;
             _cmbQuickMode.Enabled = !busy;
-            _chooseProfile.Enabled = !busy;
-            _connectProfile.Enabled = _forgetProfile.Enabled = !busy && File.Exists(WireGuardStore.FilePath);
             UseWaitCursor = busy;
         }
 
@@ -539,15 +530,7 @@ namespace SingBoxEveryProxy
             var s = ConfigManager.LoadSettings();
             if (string.Equals(s.ProxyMode, item.Value, StringComparison.OrdinalIgnoreCase)) return;
 
-            if (!CanSwitchMode(s, item.Value))
-            {
-                _suppressModeChange = true;
-                SelectComboByValue(_cmbQuickMode, s.ProxyMode);
-                _suppressModeChange = false;
-                return;
-            }
             s.ProxyMode = ConfigManager.NormalizeMode(item.Value);
-            s.ConnectOnFirstLaunch = false;
             ConfigManager.SaveSettings(s);
 
             _suppressModeChange = true;
@@ -555,12 +538,6 @@ namespace SingBoxEveryProxy
             _suppressModeChange = false;
 
             AppendLog("Выбран режим работы: " + item.Text);
-            if (s.ProxyMode == WireGuardProfile.Mode)
-            {
-                if (!File.Exists(WireGuardStore.FilePath)) _tabs.SelectedTab = _wireGuardTab;
-                await RefreshStatusUiAsync();
-                return;
-            }
 
             bool active = SystemController.GetActiveTunInterface() != null || SystemController.IsSingBoxProcessRunning();
             if (active)
@@ -576,7 +553,6 @@ namespace SingBoxEveryProxy
 
         private void ApplyStatusToUi(ConnectionStatus st)
         {
-            if (st.IsWireGuard) { ShowWireGuardStatus(st); return; }
             bool anyConnected = st.IsTunUp || st.IsLocalProxyUp;
             if (anyConnected && !st.IsProxyReachable)
             {
@@ -721,14 +697,8 @@ namespace SingBoxEveryProxy
         private async Task RunConnectAsync(bool firstLaunch = false)
         {
             if (_isBusy) return;
-            bool direct = ConfigManager.LoadSettings().ProxyMode == WireGuardProfile.Mode;
-            if (direct && !File.Exists(WireGuardStore.FilePath))
-            {
-                _tabs.SelectedTab = _wireGuardTab;
-                return;
-            }
             SetBusy(true);
-            AppendLog(direct ? "Подключение WireGuard на ПК..." : "Поиск телефона и подключение Every Proxy.");
+            AppendLog(firstLaunch ? "Первый запуск. Ищу телефон с Every Proxy." : "Поиск телефона и подключение Every Proxy.");
             try
             {
                 Func<string, bool> leakPrompt = ip =>
@@ -748,8 +718,7 @@ namespace SingBoxEveryProxy
 
                 var st = await VpnOrchestrator.ConnectOrUpdateAsync(AppendLog, leakPrompt, firstLaunch).ConfigureAwait(true);
                 ApplyStatusToUi(st);
-                if (direct) AppendLog(_lblMainStatus.Text);
-                else AppendLog(st.IsProxyReachable ? "Подключение активно." : "Ядро запущено, но телефон не отвечает.");
+                AppendLog(st.IsProxyReachable ? "Подключение активно." : "Ядро запущено, но телефон не отвечает.");
             }
             catch (OperationCanceledException ex)
             {
@@ -758,12 +727,7 @@ namespace SingBoxEveryProxy
             catch (Exception ex)
             {
                 AppendLog("[ОШИБКА] " + ex.Message);
-                if (direct)
-                {
-                    _tabs.SelectedTab = _wireGuardTab;
-                    _profileInfo.Text = ex.Message;
-                }
-                else if (firstLaunch)
+                if (firstLaunch)
                 {
                     _tabs.SelectedIndex = 2;
                     _checkResult.AppendText(ex.Message + Environment.NewLine +
@@ -838,12 +802,7 @@ namespace SingBoxEveryProxy
             s.LocalProxyPort = (int)_numLocalPort.Value;
 
             var modeItem = _cmbSettingsMode.SelectedItem as ComboItem;
-            if (modeItem != null)
-            {
-                if (!CanSwitchMode(s, modeItem.Value)) return;
-                if (s.ProxyMode != modeItem.Value) s.ConnectOnFirstLaunch = false;
-                s.ProxyMode = ConfigManager.NormalizeMode(modeItem.Value);
-            }
+            if (modeItem != null) s.ProxyMode = ConfigManager.NormalizeMode(modeItem.Value);
 
             int mtuVal;
             if (int.TryParse(Convert.ToString(_cmbMtu.SelectedItem), out mtuVal))
@@ -877,12 +836,6 @@ namespace SingBoxEveryProxy
 
             AppendLog("[OK] Настройки и исключения сохранены.");
 
-            if (s.ProxyMode == WireGuardProfile.Mode)
-            {
-                if (!File.Exists(WireGuardStore.FilePath)) _tabs.SelectedTab = _wireGuardTab;
-                await RefreshStatusUiAsync();
-                return;
-            }
             if (SystemController.GetActiveTunInterface() != null || SystemController.IsSingBoxProcessRunning())
             {
                 var r = MessageBox.Show("Настройки сохранены. Переподключить SingBox EveryProxy прямо сейчас, чтобы применить изменения?",
@@ -914,7 +867,7 @@ namespace SingBoxEveryProxy
 
             try
             {
-                VpnOrchestrator.DisconnectAll(null);
+                SystemController.StopSingBox(null);
                 SystemController.SetWatchdogTask(false);
                 SystemController.RemoveFirewallRules();
                 SystemController.FlushDnsCache();

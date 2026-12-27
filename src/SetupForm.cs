@@ -53,7 +53,7 @@ namespace SingBoxEveryProxy
             {
                 Location = new Point(20, 40),
                 Size = new Size(470, 20),
-                Text = "WireGuard на ПК или подключение через телефон",
+                Text = "Подключение ПК через Every Proxy на телефоне",
                 ForeColor = Color.FromArgb(95, 102, 115)
             });
             Controls.Add(header);
@@ -112,7 +112,7 @@ namespace SingBoxEveryProxy
             {
                 Location = new Point(16, 130),
                 Size = new Size(435, 30),
-                Text = "Для прямого подключения подготовьте файл WireGuard (.conf)."
+                Text = "Перед первым запуском включите SOCKS5 в Every Proxy на телефоне."
             });
             card.Controls.Add(_chkLaunchAfter);
             card.Controls.Add(_lblStep);
@@ -229,7 +229,7 @@ namespace SingBoxEveryProxy
             Directory.CreateDirectory(desktop);
             Directory.CreateDirectory(start);
             foreach (var folder in new[] { desktop, start })
-                SystemController.CreateShortcut(Path.Combine(folder, "SingBox EveryProxy.lnk"), app, directory, app + ",0", "WireGuard и Every Proxy");
+                SystemController.CreateShortcut(Path.Combine(folder, "SingBox EveryProxy.lnk"), app, directory, app + ",0", "Подключение ПК через Every Proxy");
         }
 
         private static Icon CreateBadgeIcon(Color bg, string letter)

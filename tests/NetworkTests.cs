@@ -109,7 +109,6 @@ class NetworkTests
                 raw.Contains("127.0.0.1") == (mode != "tun") && raw.Contains("\"server_port\": 1081"), mode);
             File.WriteAllText("build/" + mode + ".json", json, new UTF8Encoding(false));
         }
-        WireGuardTests.Run(Check);
         if (args.Contains("--live"))
         {
             var lan = ProxyScanner.Active();

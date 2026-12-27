@@ -20,8 +20,6 @@ namespace SingBoxEveryProxy
         public bool MinimizeToTrayOnClose { get; set; }
         public bool WatchdogEnabled { get; set; }
         public bool ConnectOnFirstLaunch { get; set; }
-        public int WireGuardPid { get; set; }
-        public long WireGuardStarted { get; set; }
 
         // Режимы работы
         public string ProxyMode { get; set; } // tun, tun_proxy, local_proxy
@@ -114,8 +112,6 @@ namespace SingBoxEveryProxy
 
     public class ConnectionStatus
     {
-        public bool IsWireGuard { get; set; }
-        public bool FullIPv4 { get; set; }
         public bool IsTunUp { get; set; }
         public string TunName { get; set; }
         public bool IsLocalProxyUp { get; set; }

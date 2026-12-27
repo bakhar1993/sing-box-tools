@@ -1,4 +1,4 @@
-﻿param([string]$Installer = (Join-Path $PSScriptRoot '..\EveryProxy-Setup-x64-v2.2.0.exe'))
+﻿param([string]$Installer = (Join-Path $PSScriptRoot '..\EveryProxy-Setup-x64-v2.1.2.exe'))
 $ErrorActionPreference = 'Stop'
 $binary = (Resolve-Path -LiteralPath $Installer).Path
 $asm = [Reflection.Assembly]::LoadFrom($binary)
@@ -28,7 +28,7 @@ try {
     }
     $settingsFile = Join-Path $testDir 'settings.json'
     $settings = Get-Content -LiteralPath $settingsFile -Raw | ConvertFrom-Json
-    if (!$settings.ConnectOnFirstLaunch -or $settings.LastProxyIp -or $settings.WatchdogEnabled -or $settings.ProxyMode -ne 'wireguard') {
+    if (!$settings.ConnectOnFirstLaunch -or $settings.LastProxyIp -or $settings.WatchdogEnabled -or $settings.ProxyMode -ne 'tun') {
         throw 'Неверные настройки чистой установки'
     }
 
