@@ -123,7 +123,7 @@ namespace SingBoxEveryProxy
                 var names = PayloadNames.ToList();
                 if (!File.Exists(settings))
                 {
-                    var defaults = new AppSettings { ConnectOnFirstLaunch = true };
+                    var defaults = new AppSettings { ConnectOnFirstLaunch = true, ProxyMode = WireGuardProfile.Mode };
                     File.WriteAllText(Path.Combine(staging, "settings.json"), JsonHelper.SerializePretty(defaults), new UTF8Encoding(false));
                     names.Add("settings.json");
                 }

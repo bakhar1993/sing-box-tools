@@ -21,3 +21,9 @@ bypass-domains.txt
 /TASKS.md
 /Update-EveryProxy-IP.cmd
 /update-proxy-ip.ps1
+
+# Private VPN profiles and keys
+*.conf
+*.dpapi
+*.key
+*.ovpn
